@@ -11,6 +11,30 @@ Image: `ghcr.io/freddy-schuetz/open-terminal:buildbar`
 
 ### 1. Terminal-Verbindung
 
+**Seit Open WebUI 0.13.5 (one.intelligence ab 10.12.2026)** heißen Terminals Machines. buildbar_ läuft dort als Vorlage
+„one.compute (buildbar_)“ (Vorlagen-ID `c4e9a665-9981-4640-b713-630c5a804511`) an der Verbindung `one-compute-basic` zur
+Machine-Verwaltung. Die Machine-ID am Modell lautet `template:one-compute-basic:c4e9a665-9981-4640-b713-630c5a804511`.
+Einstellungen der Vorlage:
+
+- Bild wie in der Tabelle unten (in der Vorlage unter „Erweitert“). „Chat-Uploads“ auf „Dateisystem“ stellt man an der
+  Verbindung `one-compute-basic` ein, das gilt für alle ihre Vorlagen.
+- „Separate Instanzen: Nutzer“. Das ist Pflicht: Bei jedem anderen Bereich teilen sich Personen eine Instanz, und der
+  Zusatz schreibt dort ab 0.5.1 nichts.
+- Speicher 5Gi, CPU 1 bis 2, Arbeitsspeicher 2Gi.
+- Aufbewahrung „Never“ und kein Reset-Zeitplan, sonst löscht die Verwaltung Homes samt Apps. Höchstlaufzeit 0, sonst
+  stoppt sie die Instanz auch mitten in einem Bau.
+- Leerlauf 60 Minuten (an Kurstagen gern 120, nie unter 10).
+- Diese vier Werte zeigt Open WebUI nicht, sie stehen auf der Admin-Seite der Machine-Verwaltung (`/` ihrer URL,
+  „Server key“ wie an der Verbindung, bei der Vorlage „Configure“): „Retention period“ „Never“, „Instance configuration“
+  mit `idle_timeout_minutes` und `"max_lifetime_minutes": 0`, „Lifecycle schedule“ `{}`.
+- Umgebungsvariablen: nur `PAGER=cat` und `GIT_PAGER=cat`. Die Machines führen Befehle in einem Terminal ohne `TERM`
+  aus; ohne diese zwei Werte öffnet git einen Seitenbetrachter und hängt, bis jemand Enter drückt (gesehen am
+  14.12.2026). Einrichtungsskript leer lassen. Nie Schlüssel in Umgebung oder Skript: Alle Nutzenden der Vorlage sehen sie.
+- Zugriff: Lesen auf Verbindung und Vorlage für alle Gruppen, die buildbar_ nutzen. Schreiben auf die Verbindung nur
+  für Admins, weil es alle laufenden Homes öffnet.
+
+Die folgende Tabelle beschreibt den Stand bis Open WebUI 0.12.
+
 Admin, Einstellungen, Integrationen, Terminal-Verbindungen: neue Verbindung anlegen oder „one.compute (Advanced)“ kopieren.
 
 | Feld | Wert |
@@ -34,6 +58,8 @@ Bekannte Falle: Open WebUI lädt die Werkzeugliste der Terminals beim Start und 
 Admin, Funktionen, neue Funktion. Code: [`openwebui/buildbar_zugang.py`](openwebui/buildbar_zugang.py).
 
 - ID `buildbar_zugang`, Name `buildbar Zugang`, aktivieren. **Nicht global schalten:** Er gehört nur an das Modell buildbar_.
+- Aktualisieren: in der bestehenden Funktion den Code ganz ersetzen und speichern. Die Valves dabei nur ansehen, nicht
+  speichern; sie bleiben beim Code-Tausch erhalten. Rückweg über den Versionsverlauf der Funktion.
 - Einstellungen (Valves, nur für Admins sichtbar):
 
 | Valve | Wert |
@@ -41,7 +67,7 @@ Admin, Funktionen, neue Funktion. Code: [`openwebui/buildbar_zugang.py`](openweb
 | `n8n_url` | `https://n8n.oi.destination.one` (diese n8n rufen auch neue Apps auf) |
 | `hub_url` | `https://oi-labor-hub.friedemann-schuetz.eu` (Bereitstellungsdienst für die Apps) |
 | `hub_kurs_geheimnis` | Kurs-Geheimnis des Bereitstellungsdienstes, kommt von Friedemann auf sicherem Weg |
-| `nur_terminal` | `one-compute-buildbar` (Standard; schreibt die Zugänge nur in dieses Terminal) |
+| `nur_maschine` | `c4e9a665-9981-4640-b713-630c5a804511` (Standard seit 0.5.0: ID der Vorlage „one.compute (buildbar_)“; schreibt die Zugänge nur in diese Machine. Ersetzt `nur_terminal`, ein dort noch gespeicherter Wert gilt nicht mehr) |
 | `priority` | `-100` (Standard; läuft vor anderen Filtern) |
 | `kurze_form_merken`, `erinnerung_deutsch`, `antwort_aufraeumen`, `vorschlagsknoepfe_aus` | an (Standard; was sie tun, steht direkt unter dieser Liste) |
 
@@ -74,7 +100,8 @@ Admin, Funktionen, neue Funktion. Code: [`openwebui/buildbar_zugang.py`](openweb
 
 ### 3. Modell buildbar_
 
-Standard-Terminal `one-compute-buildbar`. Die Gruppen, die buildbar_ nutzen, brauchen Leserecht auf das Modell und auf
+Standard-Machine `template:one-compute-basic:c4e9a665-9981-4640-b713-630c5a804511` (bis Open WebUI 0.12: Terminal
+`one-compute-buildbar`). Die Gruppen, die buildbar_ nutzen, brauchen Leserecht auf das Modell und auf
 die 16 Skills `buildbar-*` (Arbeitsbereich, Skills).
 
 ## Was je Person passiert
@@ -99,7 +126,11 @@ dass er die Datei seltener schreibt, schaltet sonst die Anleitung zum Einfügen 
    prüft ihn bei n8n und speichert ihn in den persönlichen Einstellungen. Auch im gespeicherten Chatverlauf und in der
    Anzeige steht danach nur ein Platzhalter. Übernommen wird nur ein Schlüssel aus der neuesten Nachricht, nie aus
    einem älteren oder geteilten Verlauf.
-2. Direkt eintragen: im Chat oben rechts „Steuerung“, „Valves“, „Funktionen“, „buildbar Zugang“.
+2. Direkt eintragen (ab Open WebUI 0.13): unten rechts im Eingabefeld das Regler-Symbol „Modellsteuerung“, dann
+   „Steuerung“ und „Valves“, im ersten Auswahlfeld „Funktionen“, im zweiten daneben „buildbar Zugang“. Ohne
+   gespeicherten Schlüssel steht neben „n8n-Schlüssel“ nur „Standard“: einmal darauf klicken, dann erscheint das
+   Feld. Steht dort „Benutzerdefiniert“, liegt schon ein Schlüssel im Feld: ihn erst ganz löschen, sonst hängt der neue
+   daran an. Einfügen und mit der Eingabetaste bestätigen, erst dann ist er gespeichert.
 
 Das Kürzel bildet der Zusatz aus dem Namen: erster Buchstabe des Vornamens und Nachname (zusammen höchstens 7 Zeichen,
 ohne Umlaute), dazu 5 Zeichen aus der Nutzer-ID. Es ist damit höchstens 12 Zeichen lang, zum Beispiel `bhiller3fa9c`.
@@ -109,6 +140,8 @@ Vor jedem Modellaufruf, auch zwischen zwei Werkzeugaufrufen, blendet der Zusatz 
 der Person aus allen Nachrichten und Werkzeugausgaben aus. Nach der Antwort bereinigt er die gespeicherten
 Werkzeugdetails. Liest der Assistent also doch einmal eine Zugangsdatei, sieht das Sprachmodell nur einen Platzhalter.
 Schläft das Terminal beim ersten Kontakt, wartet der Zusatz mit einer Statusmeldung bis zu knapp zwei Minuten.
+Hat er dieselbe Zugangsdatei in den letzten zehn Minuten schon geschrieben, sieht er seit 0.5.2 trotzdem kurz nach,
+ob das Terminal wach ist, und weckt es sonst.
 
 ## Zugänge und Bausteine
 
@@ -159,8 +192,16 @@ das sind, zeigt im Terminal `env | cut -d= -f1` (nur die Namen, keine Werte).
 ## Bekannte Grenzen
 
 - **Erste Nachricht eines neuen Chats:** Open WebUI erzeugt den Chat-Titel, bevor der Zusatz läuft. Steht der Schlüssel
-  schon im allerersten Satz eines neuen Chats, bekommt ihn das Modell für den Titel einmal zu sehen. buildbar_ fragt
-  erst nach der ersten Nachricht nach dem Schlüssel, im normalen Ablauf passiert das also nicht.
+  schon im allerersten Satz eines neuen Chats, bekommt ihn das Modell für den Titel einmal zu sehen. Der Zusatz sagt
+  das im Platzhalter dazu, und buildbar_ empfiehlt dann einen neuen Schlüssel. Seit 0.5.1 säubert der Zusatz den Titel
+  danach noch viermal im Hintergrund (nach 5, 20, 60 und 180 Sekunden), weil Open WebUI ihn oft erst Sekunden später
+  setzt. buildbar_ fragt erst nach der ersten Nachricht nach dem Schlüssel, im normalen Ablauf passiert das also nicht.
+  Den Hinweis gibt der Zusatz nur bei einem neuen Schlüssel, den n8n bestätigt, nicht beim schon gespeicherten.
+- **Schon gespeicherter Schlüssel in einem Kanal:** Einen neuen Schlüssel aus einem Kanal übernimmt der Zusatz nicht
+  und sagt warum. Fügt eine Person dort aber genau den Schlüssel ein, den sie schon gespeichert hat, meldet er nur
+  „sicher gespeichert“. Die Nachricht bleibt im Kanal für alle Mitglieder sichtbar. Selten; Abhilfe in einer nächsten
+  Fassung. Bis dahin gilt dasselbe wie bei einem neuen Schlüssel im Kanal: Nachricht löschen, Schlüssel in n8n löschen
+  und neu erstellen.
 - **Schlüssel eines Admin-Kontos** sehen alle Konten der n8n. `buildbar-status` warnt dann. Für Teilnehmende nur
   Schlüssel normaler Konten.
 - **Der Assistent arbeitet als derselbe Nutzer** wie die Programme im Terminal. Dass er `~/.buildbar` nicht öffnet,
@@ -176,8 +217,10 @@ das sind, zeigt im Terminal `env | cut -d= -f1` (nur die Namen, keine Werte).
 Jeder Push auf `main`, der das Image betrifft, baut es über GitHub Actions und schiebt es nach GHCR. Jede Fassung
 bekommt zwei Namen: `:buildbar` (immer die neueste) und `:buildbar-<sha>` (genau diese Fassung). Die Terminals holen
 eine neue Fassung, wenn die Verbindung auf `:buildbar` steht und das Image beim Start neu geprüft wird
-(`imagePullPolicy: Always`), oder wenn im Feld „Bild“ der Name der neuen Fassung eingetragen und „Terminals
-aktualisieren“ geklickt wird. Änderungen nur an dieser Beschreibung oder am Zusatz lösen keinen Bau aus.
+(`imagePullPolicy: Always`), oder wenn im Feld „Bild“ der Name der neuen Fassung eingetragen wird. Seit Open WebUI
+0.13.5 steht „Bild“ in der Vorlage unter „Erweitert“, laufende Instanzen übernehmen eine neue Fassung erst
+nach „Neustarten“. Die Machine-Verwaltung lädt `:buildbar` nur mit `MACHINES_IMAGE_PULL_POLICY=Always` neu,
+sonst `:buildbar-<sha>` eintragen. Änderungen nur an dieser Beschreibung oder am Zusatz lösen keinen Bau aus.
 Lokal: `docker build -t one-compute-buildbar .` und `docker run --rm -it --entrypoint bash one-compute-buildbar`, dann
 `buildbar-status`. Versionen: n8n-mcp 2.91.0, puppeteer-core 23.11.1, Basis open-terminal 0.17.7 (im Dockerfile),
 seite-pruefen 1.4 (`seite-pruefen hilfe` nennt die Fassung in der letzten Zeile).
